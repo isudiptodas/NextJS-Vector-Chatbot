@@ -70,11 +70,24 @@ export async function insertChunk(collection: string, textChunks: string[], embe
 }
 
 export async function queryVector(embeddings: number[], collectionName: string){
+    const allTexts = []
     try {
         const result = await client.query(collectionName, {
             query: embeddings,
-            limit: 20
+            limit: 20,
+            with_payload: true
         });
+
+        if(result){
+            for(const chunk of result.points){
+                const text = chunk.payload?.chunk
+                allTexts.push(text)
+            }
+
+            return allTexts;
+        }
+
+        return [];
     } catch (error) {
         console.error("QDRANT ERROR: ", error);
         throw error;
