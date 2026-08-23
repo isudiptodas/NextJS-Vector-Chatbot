@@ -29,24 +29,37 @@ function page() {
   }
 
   const sendMessage = async () => {
-    if(!message){
+    if (!message) {
       return;
     }
 
+    const user = {
+      role: 'user',
+      message: message
+    }
+    setAllMessages(prev => [...prev, user]);
+
     const id = toast.loading("Sending...");
+    const temp = message;
+    setMessage('');
 
     try {
       const res = await axios.post(`/api/chat`, {
-        message
+        message: temp
       });
 
-      console.log(res.data);
+      const response = {
+        role: 'chatbot',
+        message: res.data.text
+      }
+
+      setAllMessages(prev => [...prev, response]);
+
     } catch (error) {
       console.log(error);
     }
-    finally{
+    finally {
       toast.dismiss(id);
-      setMessage('');
     }
   }
 
@@ -56,8 +69,13 @@ function page() {
         <p onClick={createEmbeddings} className={`w-auto px-4 py-3 rounded-xl bg-orange-600 text-white font-semibold select-none cursor-pointer`}>click here</p>
 
         <div className={`w-full flex flex-col justify-start items-center relative mt-20`}>
-            <input onChange={(e) => setMessage(e.target.value)} value={message} type="text" className={`w-[95%] py-3 px-3 bg-gray-300 outline-none`} />
-            <p onClick={sendMessage} className={`absolute -bottom-20 bg-white shadow-2xl px-4 py-3 select-none`}>Send message</p>
+
+          {allMessages.map((item, index) => {
+            return <p key={index} className={`w-full ${item.role === 'user' ? "text-end bg-blue-500 text-white" : "text-start bg-gray-300 text-black"} px-5 py-4`}>{item.message}</p>
+          })}
+
+          <input onChange={(e) => setMessage(e.target.value)} value={message} type="text" className={`w-[95%] py-3 px-3 bg-gray-300 outline-none`} />
+          <p onClick={sendMessage} className={`absolute -bottom-20 bg-white shadow-2xl px-4 py-3 select-none`}>Send message</p>
         </div>
       </div>
     </>
