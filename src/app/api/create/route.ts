@@ -3,13 +3,14 @@ import path from "path";
 import fs from 'fs';
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import OpenAI from "openai";
+import { isCollectionExist, createCollection, insertChunk } from '@/utils/qdrant';
 
 const openai = new OpenAI({
     baseURL: `http://localhost:12434/engines/v1`,
     apiKey: `docker-model-runner`
 });
 
-export async function POST(req: NextRequest) {
+export async function POST() {
     try {
 
         // accessing file content
@@ -21,21 +22,28 @@ export async function POST(req: NextRequest) {
         const texts = await splitter.splitText(fileContents);
 
         // creating embeddings
-        let allEmbeddings = [];
+        let allEmbeddings: number[][] = [];
 
         for (const text of texts) {
-            const embedding = await openai.embeddings.create({
+            const response = await openai.embeddings.create({
                 model: "qwen3-embedding:0.6b",
                 input: text,
                 encoding_format: "float",
                 dimensions: 1024
             });
-            allEmbeddings.push(embedding);
-        }  
 
-        // saving embeddings in vector db (pinecone)
-        for(const embed of allEmbeddings){
-            const current = embed.data[0].embedding
+            const vector = response.data[0].embedding;
+            allEmbeddings.push(vector);
+        }
+
+        //storing chunks & embeddings in vector DB (qdrant)
+        const collectionExists = await isCollectionExist(process.env.QDRANT_COLLECTION_NAME as string);
+        if (collectionExists) {
+            insertChunk(process.env.QDRANT_COLLECTION_NAME as string, texts, allEmbeddings)
+        }
+        else {
+            await createCollection(process.env.QDRANT_COLLECTION_NAME as string, 1024);
+            await insertChunk(process.env.QDRANT_COLLECTION_NAME as string, texts, allEmbeddings)
         }
 
         // returning response
@@ -45,5 +53,9 @@ export async function POST(req: NextRequest) {
         }, { status: 200 });
     } catch (error) {
         console.log(`Error -> ${error}`);
+        return NextResponse.json({
+            success: false,
+            message: "SOMETHING WENT WRONG",
+        }, { status: 500 });
     }
 }
